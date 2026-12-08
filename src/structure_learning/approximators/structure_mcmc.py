@@ -33,7 +33,7 @@ class StructureMCMC(MCMC):
                  score_object : Union[str, Score] = None, proposal_object : StructureLearningProposal = None, prior: Prior = None,
                  pc_init = True, pc_significance_level = 0.01, pc_ci_test = 'pearsonr',
                  blacklist: np.ndarray = None, whitelist: np.ndarray = None, seed: int = None, sparse=True,
-                 result_type: str = 'distribution', graph_type='dag', burn_in: float = 0.1, verbose=True, **kwargs):
+                 result_type: str = 'distribution', graph_type='dag', burn_in: float = 0.1, verbose=True, slim=False, **kwargs):
         """
         Initilialise Structure MCMC instance.
 
@@ -60,6 +60,7 @@ class StructureMCMC(MCMC):
 
         self._to_string = f"Structure_MCMC_n_{self.num_nodes}_iter_{self.max_iter}"
         self.sparse = sparse
+        self.slim = slim
 
         if proposal_object is None or proposal_object=='graph':
             if self.initial_state is None:
@@ -89,7 +90,7 @@ class StructureMCMC(MCMC):
         # self.update_results(0, result)
         self._rng = np.random.default_rng(seed=seed)
 
-        self.config_dict.update({'pc_init': pc_init, 'sparse': sparse})
+        self.config_dict.update({'pc_init': pc_init, 'sparse': sparse, 'slim': slim})
 
     def step(self):
         """
@@ -128,6 +129,7 @@ class StructureMCMC(MCMC):
             acceptance_prob = 0
             proposed_state_score = current_state_score
 
-        return {'graph': current_state, 'current_state': current_state, 'proposed_state': proposed_state, 'score_current': current_state_score,
-                'proposed_state_prior': proposed_state_prior, 'current_state_prior': current_state_prior,
-                'operation': operation, 'accepted': is_accepted, 'acceptance_prob': acceptance_prob, 'score_proposed': proposed_state_score, 'timestamp': time.time() - self._start_time}
+        result = {'graph': current_state, 'current_state': current_state, 'proposed_state': proposed_state, 'score_current': current_state_score,
+                'proposed_state_prior': proposed_state_prior, 'current_state_prior': current_state_prior, 'accepted': is_accepted, 'acceptance_prob': acceptance_prob, 'score_proposed': proposed_state_score}
+
+        return result if self.slim else result | {'operation': operation, 'timestamp': time.time() - self._start_time}

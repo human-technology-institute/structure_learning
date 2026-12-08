@@ -39,7 +39,7 @@ class AbstractNode(ABC):
         self._cols = parents
         self._target_col = target_col
 
-        self._data = data[[target_col] + list(parents)].values
+        self._data = data#data[[target_col] + list(parents)].values
 
         self._n, self._d = self._data.shape
         self._prior = prior
@@ -48,7 +48,7 @@ class AbstractNode(ABC):
     @property
     def data(self):
         """Return the dataset as a pandas DataFrame."""
-        return pd.DataFrame(self._data, columns=[self._target_col] + list(self._cols))
+        return self._data#pd.DataFrame(self._data, columns=[self._target_col] + list(self._cols))
 
     @property
     def num_obs(self):
@@ -192,7 +192,7 @@ class NIW_Node(AbstractNode):
         mu | Sigma, data ~ N(mu_n, Sigma / kappa_n)
         """
 
-        Z = self.data.to_numpy()
+        Z = self.data#.to_numpy()
         N, d = Z.shape
 
         # ------------------------------------------------------
@@ -342,12 +342,21 @@ class NIW_Node(AbstractNode):
         # sigma²
         # ============================================================
 
-        sigma2 = invgamma.rvs(
-            a=posterior["sigma2_shape"],
-            scale=posterior["sigma2_scale"],
-            size=n_samples,
-            random_state=self._rng,
+        # sigma2 = invgamma.rvs(
+        #     a=posterior["sigma2_shape"],
+        #     scale=posterior["sigma2_scale"],
+        #     size=n_samples,
+        #     random_state=self._rng,
+        # )
+        sigma2 = (
+            posterior["sigma2_scale"]
+            / self._rng.gamma(
+                shape=posterior["sigma2_shape"],
+                scale=1.0,
+                size=n_samples,
+            )
         )
+        
 
         # ============================================================
         # beta | sigma²
@@ -968,14 +977,15 @@ class NIW_BGe_GlobalPrior_Node(NIW_Node):
     """
 
     def __init__(self,
-                 data: Data,
+                 data: np.ndarray,
+                 variables: Sequence[Hashable],
                  parents: Sequence[Hashable],
                  target_col: Hashable,
                  global_prior: dict | None = None,
                  rng=None,
                  **kwargs,
                  ):
-        p = data.shape[1]
+        p = len(variables)#data.shape[1]
 
         if global_prior is None:
             a_mu = 1.0
@@ -988,7 +998,7 @@ class NIW_BGe_GlobalPrior_Node(NIW_Node):
             )
 
             global_prior = {
-                "variables": list(data.values.columns),
+                "variables": list(variables),
                 "mu_0": np.zeros(p),
                 "a_mu": a_mu,
                 "a_w": a_w,
@@ -997,6 +1007,7 @@ class NIW_BGe_GlobalPrior_Node(NIW_Node):
 
         prior = self._get_induced_prior(
             data=data,
+            variables=variables,
             parents=parents,
             target_col=target_col,
             global_prior=global_prior,
@@ -1016,6 +1027,7 @@ class NIW_BGe_GlobalPrior_Node(NIW_Node):
     @staticmethod
     def _get_induced_prior(
             data,
+            variables,
             parents,
             target_col,
             global_prior,
@@ -1024,30 +1036,27 @@ class NIW_BGe_GlobalPrior_Node(NIW_Node):
         Construct the NIW prior for [target, parents...] induced
         by the global BGe prior.
         """
-
+        print(global_prior)
         global_variables = global_prior.get(
             "variables",
-            list(data.values.columns),
+            list(variables),
         )
 
         p = len(global_variables)
 
         # Check that the prior and data describe the same global variables
-        if set(global_variables) != set(data.values.columns):
+        if set(global_variables) != set(variables):
             raise ValueError(
                 "global_prior variables must match the variables in data."
             )
 
         local_variables = [target_col] + list(parents)
-        global_variables = global_prior.get(
-            "variables",
-            list(data.values.columns),
-        )
         # Indices relative to the global BGe variable ordering
-        idx = [
-            global_variables.index(var)
-            for var in local_variables
-        ]
+        # idx = [
+        #     global_variables.index(var)
+        #     for var in local_variables
+        # ]
+        idx = local_variables
 
         # Local joint dimension:
         # target + parents
@@ -1057,6 +1066,7 @@ class NIW_BGe_GlobalPrior_Node(NIW_Node):
         T_0 = np.asarray(global_prior["T_0"])
 
         # Check consistency
+        print(mu_0, T_0.shape)
         if mu_0.shape != (p,):
             raise ValueError(...)
 
