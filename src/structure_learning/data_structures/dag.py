@@ -14,6 +14,10 @@ import pandas as pd
 from structure_learning.data import Data
 from .graph import Graph
 
+try:
+    from . import dag_to_cpdag
+except ImportError:
+    dag_to_cpdag = None
 
 D = TypeVar('DAG')
 class DAG(Graph):
@@ -55,8 +59,14 @@ class DAG(Graph):
         if data is not None:
             edge_weights, edge_colors = self.fit(data)
         return super().plot(filename=filename, text=text, edge_colors=edge_colors, edge_weights=edge_weights, node_clusters=node_clusters, max_penwidth=max_penwidth, show_weights=show_weights, aspect_ratio=aspect_ratio)
-    
+
     def to_cpdag(self, blocklist: np.ndarray = None, verbose=False):
+        if dag_to_cpdag is not None:
+            return self._to_cpdag_cpp(blocklist=blocklist, verbose=verbose)
+        else:
+            return self._to_cpdag_python(blocklist=blocklist, verbose=verbose)
+
+    def _to_cpdag_python(self, blocklist: np.ndarray = None, verbose=False):
         """
         Replace with arcs those edges whose orientations can be determined by Meek rules:
         =====
@@ -172,7 +182,7 @@ class DAG(Graph):
 
         return CPDAG(incidence=incidence, nodes=self.nodes)
 
-    def to_cpdag_cpp(self, blocklist: np.ndarray = None, verbose=False):
+    def _to_cpdag_cpp(self, blocklist: np.ndarray = None, verbose=False):
         from . import dag_to_cpdag
         from .cpdag import CPDAG
 
