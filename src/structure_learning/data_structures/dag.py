@@ -172,6 +172,23 @@ class DAG(Graph):
 
         return CPDAG(incidence=incidence, nodes=self.nodes)
 
+    def to_cpdag_cpp(self, blocklist: np.ndarray = None, verbose=False):
+        from . import dag_to_cpdag
+        from .cpdag import CPDAG
+
+        edges = [
+            (self._node_to_index(i), self._node_to_index(j))
+            for i, j in self.edges
+        ]
+        incidence = dag_to_cpdag.to_cpdag(
+            self.incidence,
+            self.edges,
+            self.v_structures(),
+            blocklist,
+            verbose
+        )
+        return CPDAG(incidence=incidence, nodes=self.nodes)
+
     @classmethod
     def compute_ancestor_matrix(cls, adj_matrix):
         """
