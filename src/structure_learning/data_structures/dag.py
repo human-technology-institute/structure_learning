@@ -192,7 +192,7 @@ class DAG(Graph):
         ]
         incidence = dag_to_cpdag.to_cpdag(
             self.incidence,
-            self.edges,
+            edges,
             self.v_structures(),
             blocklist,
             verbose
